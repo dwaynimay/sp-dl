@@ -1,0 +1,106 @@
+// ==UserScript==
+// @name         WA-JS spotify downloader
+// @namespace    http://tampermonkey.net/
+// @version      0.1
+// @description  Simple example of WA-JS
+// @author       You
+// @match        https://web.whatsapp.com/*
+// @icon         https://www.google.com/s2/favicons?domain=whatsapp.com
+// @require      https://github.com/wppconnect-team/wa-js/releases/download/nightly/wppconnect-wa.js
+// @grant        none
+// ==/UserScript==
+
+/* globals WPP */
+
+(function () {
+    'use strict';
+
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+    const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+    const spotifyRegex = /(https?:\/\/(?:open|play)\.spotify\.com\/(?:track|album|playlist)\/[a-zA-Z0-9]+(?:[\?&][a-zA-Z0-9_=&-]+)?)/i;
+    
+    /**
+     * Fungsi reusable untuk membalas pesan dengan simulasi gaya manusia.
+     */
+    async function sendHumanizedMessage(to, text, quotedMsgId = null) {
+        try {
+            await sleep(randomInt(500, 1500));
+            await WPP.chat.markIsRead(to);
+
+            await sleep(randomInt(500, 1500));
+            const durasiNgetik = randomInt(500, 1500);
+
+            await WPP.chat.markIsComposing(to, durasiNgetik);
+            await sleep(durasiNgetik);
+
+            const options = quotedMsgId ? { quotedMsg: quotedMsgId } : {};
+            await WPP.chat.sendTextMessage(to, text, options);
+
+        } catch (error) {
+            console.error(`❌ Gagal mengirim pesan humanized ke ${to}:`, error);
+        }
+    }
+
+    // Eksekusi WPP
+    WPP.webpack.onReady(async function () {
+        console.log("WAJS-WPP Ready - Mode Humanize Aktif 🧑‍💻");
+
+        WPP.on('conn.authenticated', () => console.log('Authenticated!'));
+        WPP.on('chat.new_message', async (msg) => {
+            if (!msg.fromMe && msg.body) {
+                const pesan = msg.body.toLowerCase().trim();
+                const match = pesan.match(spotifyRegex);
+
+                if (match) {
+                    const urlSpotify = match[0];
+                    await sendHumanizedMessage(msg.from, '🔍 Tunggu sik ya...', msg.id._serialized);
+
+                    try {
+                        // KUNCI PERBAIKAN: Gunakan 127.0.0.1, BUKAN localhost
+                        const response = await fetch('http://127.0.0.1:5000/download', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ url: urlSpotify })
+                        });
+
+                        const data = await response.json();
+
+                        if (data.success) {
+                            const base64Audio = `data:${data.mimetype};base64,${data.base64}`;
+
+                            await WPP.chat.sendFileMessage(
+                                msg.from,
+                                base64Audio,
+                                {
+                                    type: 'audio',
+                                    isPtt: false,
+                                    filename: data.filename,
+                                }
+                            );
+
+                            await sendHumanizedMessage(msg.from, `✅ Berhasil mengunduh:\n🎵 *${data.title}*\n🎤 ${data.artist}`);
+                            console.log(`✅ Berhasil mengirim lagu: ${data.title}`);
+
+                        } else {
+                            await sendHumanizedMessage(msg.from, `❌ Gagal memproses: ${data.error}`, msg.id._serialized);
+                        }
+                    } catch (error) {
+                        console.error("Terjadi kesalahan Fetch API:", error);
+                        await sendHumanizedMessage(msg.from, '❌ Gagal terhubung ke server. Pastikan terminal Python jalan.', msg.id._serialized);
+                    }
+                }
+
+                if (pesan === '!ping') {
+                    console.log(`Menerima '!ping' dari ${msg.from}.`);
+                    await sendHumanizedMessage(msg.from, 'Memproses lagu...', msg.id._serialized);
+                }
+
+                if (pesan === '!halo') {
+                    console.log(`Menerima '!halo' dari ${msg.from}.`);
+                    await sendHumanizedMessage(msg.from, 'Halo juga! Ada yang bisa dibantu hari ini?');
+                }
+            }
+        });
+    });
+})();
