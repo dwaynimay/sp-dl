@@ -7,30 +7,15 @@ from src.downloader import AudioDownloader
 from src.metadata_injector import MetadataInjector
 
 # Setup Logging
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(levelname)s: %(message)s"
-)
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)
 
-def run_app(spotify_url: str):
-    scraper = SpotifyScraper()
-    searcher = YouTubeMusicSearcher()
-    downloader = AudioDownloader(output_dir="Music_Downloads")
-    injector = MetadataInjector()
-
-    print("\n" + "="*50)
-    print("      SPOTIFY TO YT-MUSIC DOWNLOADER")
-    print("="*50 + "\n")
-
+def process_single_url(spotify_url, scraper, searcher, downloader, injector):
+    """Fungsi pembantu untuk memproses satu URL dari awal sampai akhir."""
     metadata = scraper.get_metadata(spotify_url)
     
-    if metadata == "bukan songs":
-        return
-    
-    if not metadata:
-        logging.info("Gagal mengambil metadata dari Spotify.")
-        return
+    if metadata == "bukan songs" or not metadata:
+        return False
 
     video_id = searcher.search_track(
         judul=metadata['title'],
@@ -39,34 +24,57 @@ def run_app(spotify_url: str):
     )
 
     if not video_id:
-        logging.info("Lagu tidak ditemukan di YouTube Music.")
-        return
+        return False
 
     file_path = downloader.download(video_id, metadata['title'])
     
-    if not file_path:
-        logging.info("Gagal mengunduh lagu.")
-        return
-
-    file_name = f"{metadata['title']}.m4a"
-    file_path = os.path.join("Music_Downloads", file_name)
-
-    if os.path.exists(file_path):
+    if file_path and os.path.exists(file_path):
         injector.inject_m4a(file_path, metadata)
-    else:
-        logging.info(f"Skip injeksi metadata.")
+        return True
+    return False
+
+def run_app(input_target: str):
+    scraper = SpotifyScraper()
+    searcher = YouTubeMusicSearcher()
+    downloader = AudioDownloader(output_dir="Music_Downloads")
+    injector = MetadataInjector()
 
     print("\n" + "="*50)
-    print(f"📂 Lokasi: {file_path}")
+    print("      SPOTIFY TO YT-MUSIC BATCH DOWNLOADER")
+    print("="*50 + "\n")
+
+    # Cek apakah input adalah file .txt
+    if input_target.endswith(".txt"):
+        if not os.path.exists(input_target):
+            logger.error(f"File {input_target} tidak ditemukan!")
+            return
+
+        with open(input_target, "r") as f:
+            urls = [line.strip() for line in f if line.strip()]
+        
+        total = len(urls)
+        logger.info(f"Memulai batch download untuk {total} lagu...")
+
+        for index, url in enumerate(urls, 1):
+            print(f"\n[{index}/{total}] Memproses...")
+            success = process_single_url(url, scraper, searcher, downloader, injector)
+            if success:
+                print(f"--- Selesai ({index}/{total}) ---")
+            else:
+                print(f"--- Gagal ({index}/{total}) ---")
+    else:
+        # Jika hanya satu URL
+        process_single_url(input_target, scraper, searcher, downloader, injector)
+
+    print("\n" + "="*50)
+    print("✅ SEMUA TUGAS SELESAI!")
     print("="*50 + "\n")
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:
-        url_input = sys.argv[1]
+        target = sys.argv[1]
     else:
-        url_input = input("Masukkan URL Spotify: ").strip()
+        target = input("URL or '.txt' path: ").strip()
 
-    if url_input:
-        run_app(url_input)
-    else:
-        print("URL tidak boleh kosong!")
+    if target:
+        run_app(target)
