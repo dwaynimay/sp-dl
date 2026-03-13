@@ -1,7 +1,7 @@
 import requests
 from bs4 import BeautifulSoup
 
-url = 'https://open.spotify.com/track/0Y7dCFSIdB9vJ8nnVIAfuv?si=e5068ea523e94299'
+url = 'https://open.spotify.com/playlist/37i9dQZF1E4spk5CR01gVt?si=qDsYkwwgTBaX2txm-oPvhQ'
 
 headers = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
@@ -27,6 +27,10 @@ soup = BeautifulSoup(response.text, 'html.parser')
 # for tag in all_og:
 #     print(f"{tag['property']}: {tag['content']}")
 
+
+tag_tipe = soup.find('meta', attrs={'property': 'og:type'})
+judul = tag_tipe['content']
+print(judul)
 
 tag_judul = soup.find('meta', attrs={'property': 'og:title'})
 judul = tag_judul['content']

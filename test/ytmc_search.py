@@ -14,3 +14,16 @@ queri_pencarian = f"{judul} {artis} {tahun}"
 hasil = ytmusic.search(query=queri_pencarian, filter="songs",  limit=1)
 top = hasil[0]
 print(top)
+
+resultType = top['resultType']
+print("resultType ",resultType)
+title = top['title']
+print("title ",title)
+album = top['album']['name']
+print("album ",album)
+artist = top['artists'][0]['name']
+print("artist ",artist)
+videoId = top['videoId']
+print("videoId ",videoId)
+duration_seconds = top['duration_seconds']
+print("duration_seconds ",duration_seconds)
